@@ -3,7 +3,7 @@
 Centralized configuration for dashboard settings and customization
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
 @dataclass
@@ -52,7 +52,7 @@ class DashboardConfig:
     GAUGE_HEIGHT: int = 300
     
     # Color schemes
-    COLORS: Dict[str, str] = {
+    COLORS: Dict[str, str] = field(default_factory=lambda: {
         "primary": "#3b82f6",
         "secondary": "#10b981", 
         "accent": "#f59e0b",
@@ -62,16 +62,16 @@ class DashboardConfig:
         "bullish": "#10b981",
         "bearish": "#ef4444",
         "neutral": "#6b7280"
-    }
+    })
     
     # Gradient backgrounds
-    GRADIENTS: Dict[str, str] = {
+    GRADIENTS: Dict[str, str] = field(default_factory=lambda: {
         "primary": "linear-gradient(90deg, #1e3a8a 0%, #3b82f6 50%, #06b6d4 100%)",
         "bullish": "linear-gradient(45deg, #10b981, #34d399)",
         "bearish": "linear-gradient(45deg, #ef4444, #f87171)",
         "neutral": "linear-gradient(45deg, #6b7280, #9ca3af)",
         "background": "linear-gradient(135deg, #0c1427 0%, #12213a 100%)"
-    }
+    })
     
     # === PERFORMANCE SETTINGS ===
     # Display limits
@@ -129,19 +129,19 @@ class ChartConfig:
     """Chart-specific configuration"""
     
     # Candlestick chart settings
-    CANDLESTICK_COLORS: Dict[str, str] = {
+    CANDLESTICK_COLORS: Dict[str, str] = field(default_factory=lambda: {
         "increasing": "#00ff88",
         "decreasing": "#ff4444"
-    }
+    })
     
     # Technical indicator colors
-    INDICATOR_COLORS: Dict[str, str] = {
+    INDICATOR_COLORS: Dict[str, str] = field(default_factory=lambda: {
         "ma20": "orange",
         "ma50": "purple", 
         "rsi": "yellow",
         "volume_positive": "green",
         "volume_negative": "red"
-    }
+    })
     
     # RSI levels
     RSI_OVERBOUGHT: float = 70.0
@@ -157,17 +157,17 @@ class UIConfig:
     """UI component configuration"""
     
     # Metric card settings
-    METRIC_CARD_STYLE: Dict[str, str] = {
+    METRIC_CARD_STYLE: Dict[str, str] = field(default_factory=lambda: {
         "background": "rgba(255, 255, 255, 0.05)",
         "backdrop_filter": "blur(10px)",
         "border": "1px solid rgba(255, 255, 255, 0.1)",
         "border_radius": "15px",
         "padding": "1.5rem",
         "margin": "0.5rem 0"
-    }
+    })
     
     # Status badge styles
-    STATUS_STYLES: Dict[str, Dict[str, str]] = {
+    STATUS_STYLES: Dict[str, Dict[str, str]] = field(default_factory=lambda: {
         "bullish": {
             "background": "linear-gradient(45deg, #10b981, #34d399)",
             "color": "white",
@@ -186,18 +186,18 @@ class UIConfig:
             "padding": "0.3rem 1rem",
             "border_radius": "20px"
         }
-    }
+    })
     
     # Font settings
     PRIMARY_FONT: str = "'Inter', sans-serif"
-    FONT_SIZES: Dict[str, str] = {
+    FONT_SIZES: Dict[str, str] = field(default_factory=lambda: {
         "header": "3rem",
         "subheader": "1.5rem", 
         "body": "1rem",
         "small": "0.8rem",
         "metric_value": "2.5rem",
         "metric_label": "0.9rem"
-    }
+    })
 
 # Create global configuration instances
 config = DashboardConfig()

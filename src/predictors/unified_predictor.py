@@ -131,7 +131,7 @@ class PatternAnalyzer:
         """Analyze patterns for multiple symbols"""
         pattern_results = {}
         
-        print("🔍 Analyzing patterns with Gemini...")
+        print("[ANALYSIS] Analyzing patterns with Gemini...")
         
         for symbol, data in tqdm(symbols_data.items(), desc="Pattern Analysis"):
             try:
@@ -259,7 +259,7 @@ class UnifiedPredictor:
         
         # Initialize components
         try:
-            print("🚀 Initializing Unified Stock Prediction Engine...")
+            print("[ADVANCED] Initializing Unified Stock Prediction Engine...")
             self.technical_predictor = AdvancedStockPredictor()
             self.gemini_predictor = GeminiHybridPredictor()
             self.pattern_analyzer = PatternAnalyzer(self.gemini_predictor)
@@ -270,10 +270,10 @@ class UnifiedPredictor:
                 self.backtest_engine = BacktestEngine()
             except:
                 self.backtest_engine = None
-                print("⚠️  Backtest engine not available")
+                print("[WARNING]  Backtest engine not available")
                 
         except Exception as e:
-            print(f"❌ Error initializing components: {e}")
+            print(f"[ERROR] Error initializing components: {e}")
             raise
     
     async def run_unified_analysis(self) -> Dict:
@@ -294,7 +294,7 @@ class UnifiedPredictor:
         
         try:
             # Step 1: Technical Analysis
-            print("\n📊 Running Technical Analysis...")
+            print("\n[CHART] Running Technical Analysis...")
             technical_results = await self._run_technical_analysis()
             results['technical_predictions'] = technical_results
             
@@ -329,7 +329,7 @@ class UnifiedPredictor:
             self._display_results(results)
             
         except Exception as e:
-            print(f"❌ Error in unified analysis: {e}")
+            print(f"[ERROR] Error in unified analysis: {e}")
             raise
             
         return results
@@ -569,7 +569,7 @@ class UnifiedPredictor:
         
         # Market Summary
         market_summary = results['market_summary']
-        print(f"\n📊 MARKET SUMMARY:")
+        print(f"\n[CHART] MARKET SUMMARY:")
         print(f"   • Total Symbols Analyzed: {market_summary['total_symbols_analyzed']}")
         print(f"   • Average Fusion Score: {market_summary['average_fusion_score']:.3f}")
         print(f"   • Market Sentiment: {market_summary['market_sentiment'].upper()}")
@@ -578,7 +578,7 @@ class UnifiedPredictor:
         print(f"   • Risk Warnings: {market_summary['risk_warnings_count']}")
         
         # Top Opportunities
-        print(f"\n🚀 TOP OPPORTUNITIES:")
+        print(f"\n[ADVANCED] TOP OPPORTUNITIES:")
         buy_signals = results['recommendations'].get('buy_signals', [])[:5]
         for i, signal in enumerate(buy_signals, 1):
             print(f"   {i}. {signal['symbol']}")
@@ -589,7 +589,7 @@ class UnifiedPredictor:
         
         # High Confidence Predictions
         print(f"\n⭐ HIGH CONFIDENCE PREDICTIONS:")
-        high_conf = results['recommendations'].get('high_confidence', [])[:10]
+        high_conf = results['recommendations'].get('high_confidence', [])
         for signal in high_conf:
             action_emoji = "🟢" if signal['action'] == 'buy' else "🔴" if signal['action'] == 'sell' else "🟡"
             print(f"   {action_emoji} {signal['symbol']}: {signal['action'].upper()} "
@@ -598,7 +598,7 @@ class UnifiedPredictor:
         # Risk Warnings
         risk_warnings = results['recommendations'].get('risk_warnings', [])
         if risk_warnings:
-            print(f"\n⚠️  RISK WARNINGS:")
+            print(f"\n[WARNING]  RISK WARNINGS:")
             for warning in risk_warnings[:5]:
                 print(f"   • {warning['symbol']}: {', '.join(warning['risk_factors'])}")
         
@@ -621,11 +621,11 @@ async def main():
         # Run comprehensive analysis
         results = await predictor.run_unified_analysis()
         
-        print("\n✅ Unified analysis completed successfully!")
+        print("\n[OK] Unified analysis completed successfully!")
         return results
         
     except Exception as e:
-        print(f"\n❌ Error in unified analysis: {e}")
+        print(f"\n[ERROR] Error in unified analysis: {e}")
         import traceback
         traceback.print_exc()
         return None

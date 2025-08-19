@@ -31,7 +31,9 @@ class BacktestConfig:
     BACKTEST_PERIODS = [3, 5, 10]  # Days to check returns
     
     # Trading simulation parameters
-    TRANSACTION_COST = 0.001  # 0.1% transaction cost (buy + sell)
+    COMMISSION_BPS = 5.0      # 5 bps per round-trip commission
+    SLIPPAGE_BPS = 5.0        # 5 bps estimated slippage per round-trip
+    TRANSACTION_COST = 0.001  # Legacy: 0.1% (kept for backward compatibility)
     INITIAL_CAPITAL = 100000  # $100,000 initial capital for US market
     POSITION_SIZE = 0.1  # 10% of capital per position
     
@@ -140,17 +142,26 @@ class PredictionLoader:
                         if hasattr(prediction_date, 'tz') and prediction_date.tz is not None:
                             prediction_date = prediction_date.tz_localize(None)
                         
-                        # Check if prediction date is in the future
+                        # Check if prediction date is in the future or too recent for backtesting
                         current_date = datetime.now()
-                        if prediction_date > current_date:
-                            print(f"Warning: Prediction date {prediction_date} is in the future. Using a past date for backtesting.")
-                            # Use a date from several months ago to ensure we have follow-up data
-                            prediction_date = datetime(2024, 6, 15)
+                        min_backtest_date = current_date - timedelta(days=max(BacktestConfig.BACKTEST_PERIODS) + 10)
+                        
+                        if prediction_date > min_backtest_date:
+                            print(f"Warning: Prediction date {prediction_date} is too recent for backtesting. Using earlier date.")
+                            # Use a date that allows for backtesting with sufficient future data
+                            prediction_date = min_backtest_date
+                        
+                        # Ensure we have a reasonable minimum past date
+                        earliest_allowed = datetime(2023, 1, 1)  # Don't go before 2023
+                        if prediction_date < earliest_allowed:
+                            prediction_date = earliest_allowed
                         
                         df['prediction_date'] = prediction_date
                     except:
-                        # Use a date from the past for testing if parsing fails
-                        df['prediction_date'] = datetime(2024, 6, 15)  # Use a past date with available data
+                        # Use a safe past date for testing if parsing fails
+                        current_date = datetime.now()
+                        safe_backtest_date = current_date - timedelta(days=max(BacktestConfig.BACKTEST_PERIODS) + 30)
+                        df['prediction_date'] = max(safe_backtest_date, datetime(2023, 1, 1))
                 
                 loaded_predictions.append(df)
                 print(f"Loaded {len(df)} predictions from {file}")
@@ -201,6 +212,16 @@ class BacktestEngine:
         print(f"{'='*60}")
         print(f"Total predictions to test: {len(predictions_df)}")
         
+        # Ensure prediction_date is properly formatted as datetime
+        if 'prediction_date' in predictions_df.columns:
+            predictions_df['prediction_date'] = pd.to_datetime(predictions_df['prediction_date'])
+        else:
+            print("Warning: No prediction_date column found. Adding safe backtest date.")
+            # Use a date that allows for proper backtesting
+            current_date = datetime.now()
+            safe_backtest_date = current_date - timedelta(days=max(BacktestConfig.BACKTEST_PERIODS) + 30)
+            predictions_df['prediction_date'] = pd.to_datetime(max(safe_backtest_date, datetime(2023, 1, 1)).date())
+        
         results = []
         
         # Group by symbol to minimize API calls
@@ -224,6 +245,8 @@ class BacktestEngine:
         results = []
         
         # Get the date range needed for this symbol
+        # Ensure dates are datetime objects
+        predictions['prediction_date'] = pd.to_datetime(predictions['prediction_date'])
         min_date = predictions['prediction_date'].min()
         max_date = predictions['prediction_date'].max()
         
@@ -250,7 +273,8 @@ class BacktestEngine:
     def _backtest_single_prediction(self, symbol: str, prediction: pd.Series, price_data: pd.DataFrame) -> Optional[Dict]:
         """Backtest a single prediction"""
         try:
-            prediction_date = prediction['prediction_date']
+            # Ensure prediction_date is a datetime object
+            prediction_date = pd.to_datetime(prediction['prediction_date'])
             predicted_price = prediction['Prediction_Price']
             ml_probability = prediction['ML_Probability']
             
@@ -259,7 +283,28 @@ class BacktestEngine:
             
             if actual_prediction_price is None:
                 print(f"No price data available for {symbol} on {prediction_date}")
-                return None
+                # Try to find the nearest available trading day within a reasonable window
+                for days_offset in range(1, 8):  # Try up to 7 days before/after
+                    # Try days after first (future direction)
+                    future_date = prediction_date + timedelta(days=days_offset)
+                    future_price = self.data_fetcher.get_price_on_date(price_data, future_date)
+                    if future_price is not None:
+                        print(f"Using price from {future_date} ({days_offset} days after prediction)")
+                        actual_prediction_price = future_price
+                        prediction_date = future_date  # Update prediction date
+                        break
+                    
+                    # Try days before if future didn't work
+                    past_date = prediction_date - timedelta(days=days_offset)
+                    past_price = self.data_fetcher.get_price_on_date(price_data, past_date)
+                    if past_price is not None:
+                        print(f"Using price from {past_date} ({days_offset} days before prediction)")
+                        actual_prediction_price = past_price
+                        prediction_date = past_date  # Update prediction date
+                        break
+                else:
+                    print(f"No price data found within 7 days of {prediction_date} for {symbol}")
+                    return None
             
             result = {
                 'symbol': symbol,
@@ -288,7 +333,9 @@ class BacktestEngine:
                     # Calculate profit/loss for trading simulation
                     if ml_probability > 0.5:  # Only "trade" if model is confident
                         gross_return = actual_return
-                        net_return = gross_return - BacktestConfig.TRANSACTION_COST
+                        # Cost model: commission + slippage in decimal
+                        round_trip_cost = (BacktestConfig.COMMISSION_BPS + BacktestConfig.SLIPPAGE_BPS) / 10000.0
+                        net_return = gross_return - round_trip_cost
                         result[f'trade_return_{days}d'] = net_return
                         result[f'trade_profit_{days}d'] = BacktestConfig.INITIAL_CAPITAL * BacktestConfig.POSITION_SIZE * net_return
                     else:
@@ -490,7 +537,7 @@ class ReportGenerator:
         
     def _print_overview(self):
         """Print overview section"""
-        print(f"\n📊 OVERVIEW:")
+        print(f"\n[CHART] OVERVIEW:")
         print(f"{'='*40}")
         
         if 'overall' in self.metrics:
@@ -636,7 +683,7 @@ class ReportGenerator:
                 results_for_csv[f'overall_sharpe_{days}d'] = metrics.get('sharpe_ratio', 0)
         
         results_for_csv.to_csv(filename, index=False)
-        print(f"\n✅ Backtest results saved to: {filename}")
+        print(f"\n[OK] Backtest results saved to: {filename}")
         
         # Also save a summary metrics file
         summary_filename = filename.replace('backtest_results_', 'backtest_summary_')
@@ -651,7 +698,7 @@ class ReportGenerator:
         
         if summary_data:
             pd.DataFrame(summary_data).to_csv(summary_filename, index=False)
-            print(f"✅ Summary metrics saved to: {summary_filename}")
+            print(f"[OK] Summary metrics saved to: {summary_filename}")
 
 # === MAIN EXECUTION ===
 def main():
